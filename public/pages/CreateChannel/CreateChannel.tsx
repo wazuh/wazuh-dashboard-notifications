@@ -93,9 +93,8 @@ export function CreateChannel(props: CreateChannelsProps) {
   const [loading, setLoading] = useState(false);
   // Wazuh: the test message result shows next to the action buttons
   const [sendingTestMessage, setSendingTestMessage] = useState(false);
-  const [testMessageResult, setTestMessageResult] = useState<
-    TestMessageResultValue
-  >();
+  const [testMessageResult, setTestMessageResult] =
+    useState<TestMessageResultValue>();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
