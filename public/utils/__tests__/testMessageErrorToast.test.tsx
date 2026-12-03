@@ -5,7 +5,10 @@
 
 import { render } from '@testing-library/react';
 import { HOST_DENY_LIST_DOCUMENTATION_URL } from '../constants';
-import { showTestMessageError } from '../testMessageErrorToast';
+import {
+  getTestMessageErrorContent,
+  showTestMessageError,
+} from '../testMessageErrorToast';
 
 const failure = (statusText: string) => ({
   body: {
@@ -49,6 +52,29 @@ describe('showTestMessageError', () => {
     expect(toasts.addError).toHaveBeenCalledWith(error.body, {
       title: 'Failed to send the test message.',
       toastMessage: FALLBACK_MESSAGE,
+    });
+  });
+});
+
+describe('getTestMessageErrorContent', () => {
+  it('keeps the raw response as the details', () => {
+    const error = failure('Connection refused');
+
+    const content = getTestMessageErrorContent(error, FALLBACK_MESSAGE);
+
+    expect(content.message).toBe('Connection refused');
+    expect(content.details).toBe(error.body.message);
+  });
+
+  it('uses the fallback message and the response message as details', () => {
+    const error = { body: { message: 'Internal Server Error' } };
+
+    const content = getTestMessageErrorContent(error, FALLBACK_MESSAGE);
+
+    expect(content).toEqual({
+      error: error.body,
+      message: FALLBACK_MESSAGE,
+      details: 'Internal Server Error',
     });
   });
 });
