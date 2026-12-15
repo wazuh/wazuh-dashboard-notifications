@@ -412,4 +412,77 @@ describe('<CreateChannel/> after creating a channel', () => {
       ).toHaveBeenCalledWith('Channel SOC Slack successfully created.');
     });
   });
+
+  // Wazuh: a toast would cover the Create button and block its clicks
+  describe('test message result', () => {
+    const renderSlackChannel = async (sendTestMessage: jest.Mock) => {
+      const getSlackChannel = jest.fn(async () => MOCK_DATA.slack);
+      const services = {
+        notificationService: {
+          getChannel: getSlackChannel,
+          createConfig: jest.fn(async () => ({ config_id: 'temp-id' })),
+          sendTestMessage,
+          deleteConfigs: jest.fn(async () => ({})),
+        },
+      } as any;
+      const props = {
+        location: { search: '' },
+        match: { params: { id: 'test' } },
+      };
+      const utils = render(
+        <MainContext.Provider value={mainStateMock}>
+          <ServicesContext.Provider value={services}>
+            <CoreServicesContext.Provider value={coreServicesMock}>
+              <CreateChannel
+                {...(props as RouteComponentProps<{ id: string }>)}
+                edit={true}
+              />
+            </CoreServicesContext.Provider>
+          </ServicesContext.Provider>
+        </MainContext.Provider>
+      );
+      await utils.findByDisplayValue(MOCK_DATA.slack.slack.url);
+      fireEvent.click(
+        utils.getByTestId('create-channel-send-test-message-button')
+      );
+      return { utils, services };
+    };
+
+    it('shows a sent test message next to the buttons, not in a toast', async () => {
+      const { utils, services } = await renderSlackChannel(
+        jest.fn(async () => ({}))
+      );
+
+      expect(await utils.findByText('Test message sent.')).toBeTruthy();
+      expect(services.notificationService.sendTestMessage).toHaveBeenCalledWith(
+        'temp-id'
+      );
+      expect(services.notificationService.deleteConfigs).toHaveBeenCalledWith([
+        'temp-id',
+      ]);
+      expect(
+        coreServicesMock.notifications.toasts.addSuccess
+      ).not.toHaveBeenCalled();
+    });
+
+    it('shows a failed test message next to the buttons, not in a toast', async () => {
+      const { utils } = await renderSlackChannel(
+        jest.fn(() =>
+          Promise.reject({ body: { message: 'Internal Server Error' } })
+        )
+      );
+
+      expect(
+        await utils.findByText('Failed to send the test message.')
+      ).toBeTruthy();
+      expect(
+        utils.getByText('View error details and adjust the channel settings.', {
+          exact: false,
+        })
+      ).toBeTruthy();
+      expect(
+        coreServicesMock.notifications.toasts.addError
+      ).not.toHaveBeenCalled();
+    });
+  });
 });
