@@ -31,7 +31,6 @@ import {
 } from '../../utils/constants';
 import { BACKEND_CHANNEL_TYPE, CHANNEL_TYPE } from '../../../common/constants'
 import { getErrorMessage, isAlertingAppAvailable } from '../../utils/helpers';
-import { showTestMessageError } from '../../utils/testMessageErrorToast';
 import {
   mountSendFindingsToast,
   SEND_FINDINGS_TOAST_LIFETIME_MS,
@@ -46,6 +45,10 @@ import { EmailSettings } from './components/EmailSettings';
 import { SlackSettings } from './components/SlackSettings';
 import { MattermostSettings } from './components/MattermostSettings';
 import { SNSSettings } from './components/SNSSettings';
+import {
+  TestMessageResult,
+  TestMessageResultValue,
+} from './components/TestMessageResult';
 import {
   constructEmailObject,
   constructWebhookObject,
@@ -88,6 +91,10 @@ export function CreateChannel(props: CreateChannelsProps) {
 
   const [isEnabled, setIsEnabled] = useState(true); // should be true unless editing muted channel
   const [loading, setLoading] = useState(false);
+  // Wazuh: the test message result shows next to the action buttons
+  const [sendingTestMessage, setSendingTestMessage] = useState(false);
+  const [testMessageResult, setTestMessageResult] =
+    useState<TestMessageResultValue>();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -347,6 +354,8 @@ export function CreateChannel(props: CreateChannelsProps) {
     const config = createConfigObject();
     config.name = 'temp-' + config.name;
     let tempChannelId;
+    setTestMessageResult(undefined);
+    setSendingTestMessage(true);
     try {
       tempChannelId = await servicesContext.notificationService
         .createConfig(config)
@@ -367,16 +376,11 @@ export function CreateChannel(props: CreateChannelsProps) {
       await servicesContext.notificationService.sendTestMessage(
         tempChannelId,
       );
-      coreContext.notifications.toasts.addSuccess(
-        'Successfully sent a test message.'
-      );
+      setTestMessageResult({ status: 'success' });
     } catch (error: any) {
-      showTestMessageError(
-        coreContext.notifications.toasts,
-        error,
-        'View error details and adjust the channel settings.'
-      );
+      setTestMessageResult({ status: 'failure', error });
     } finally {
+      setSendingTestMessage(false);
       if (tempChannelId) {
         servicesContext.notificationService
           .deleteConfigs([tempChannelId])
@@ -430,7 +434,10 @@ export function CreateChannel(props: CreateChannelsProps) {
                 <EuiCompressedSuperSelect
                   options={channelTypeOptions}
                   valueOfSelected={channelType}
-                  onChange={setChannelType}
+                  onChange={(type) => {
+                    setChannelType(type);
+                    setTestMessageResult(undefined);
+                  }}
                   disabled={props.edit}
                 />
               </>
@@ -501,13 +508,25 @@ export function CreateChannel(props: CreateChannelsProps) {
         </ContentPanel>
 
         <EuiSpacer />
-        <EuiFlexGroup gutterSize="m" justifyContent="flexEnd">
+        <EuiFlexGroup
+          gutterSize="m"
+          justifyContent="flexEnd"
+          alignItems="center"
+          wrap
+        >
+          <EuiFlexItem grow={false}>
+            <TestMessageResult
+              result={testMessageResult}
+              fallbackMessage="View error details and adjust the channel settings."
+            />
+          </EuiFlexItem>
           <EuiFlexItem grow={false}>
             <EuiSmallButtonEmpty href={prevURL}>Cancel</EuiSmallButtonEmpty>
           </EuiFlexItem>
           <EuiFlexItem grow={false}>
             <EuiSmallButton
               data-test-subj="create-channel-send-test-message-button"
+              isLoading={sendingTestMessage}
               onClick={() => {
                 if (!isInputValid()) {
                   coreContext.notifications.toasts.addDanger(
